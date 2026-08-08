@@ -2,6 +2,8 @@ import { useState, useRef, useEffect } from 'react';
 import { useChat } from './useChat';
 import { Message, TypingIndicator } from './Message';
 import { FridayAvatar } from './FridayAvatar';
+import { PersonalityPanel } from './PersonalityPanel';
+import { loadPersonality, commitPersonalityChange, revertToEntry } from './personality';
 
 const STARTERS = [
   'Are you actually conscious?',
@@ -15,10 +17,36 @@ export default function App() {
   const [keyInput, setKeyInput] = useState('');
   const [showKeyPanel, setShowKeyPanel] = useState(false);
   const [inputText, setInputText] = useState('');
+  const [personality, setPersonality] = useState(() => loadPersonality());
+  const [showPersonalityPanel, setShowPersonalityPanel] = useState(false);
   const textareaRef = useRef(null);
   const messagesEndRef = useRef(null);
 
-  const { messages, isLoading, error, sendMessage, clearHistory } = useChat(apiKey);
+  const {
+    messages, isLoading, error, sendMessage, clearHistory,
+    pendingProposal, dismissProposal, suggestions, dismissSuggestion,
+  } = useChat(apiKey, personality.content);
+
+  function savePersonality(newContent, meta) {
+    setPersonality(prev => commitPersonalityChange(prev, newContent, meta));
+  }
+
+  function revertPersonality(entryId) {
+    setPersonality(prev => revertToEntry(prev, entryId));
+  }
+
+  function acceptProposal() {
+    if (!pendingProposal) return;
+    const addition = pendingProposal.text;
+    setPersonality(prev => {
+      const merged = prev.content ? `${prev.content.trim()}\n${addition}` : addition;
+      return commitPersonalityChange(prev, merged, {
+        source: 'chat',
+        summary: 'Added from a chat instruction',
+      });
+    });
+    dismissProposal();
+  }
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -162,11 +190,35 @@ export default function App() {
             {messages.length > 0 && (
               <button onClick={clearHistory} style={btnStyle}>Clear</button>
             )}
+            <button onClick={() => setShowPersonalityPanel(true)} style={btnStyle}>
+              Personality{suggestions.length > 0 ? ` (${suggestions.length})` : ''}
+            </button>
             <button onClick={() => { setKeyInput(apiKey); setShowKeyPanel(v => !v); }} style={btnStyle}>
               API key
             </button>
           </div>
         </div>
+
+        {pendingProposal && (
+          <div style={{
+            display: 'flex', alignItems: 'center', gap: 10,
+            background: 'rgba(29,158,117,0.08)',
+            border: '0.5px solid rgba(29,158,117,0.3)',
+            borderRadius: 6, padding: '10px 14px',
+            marginTop: 12, flexShrink: 0,
+          }}>
+            <div style={{ flex: 1, fontSize: 12, color: '#E1F5EE' }}>
+              <span style={{ color: '#9FE1CB', fontSize: 10, letterSpacing: '0.06em', display: 'block', marginBottom: 3 }}>
+                FRIDAY WANTS TO UPDATE HER PERSONALITY FILE
+              </span>
+              {pendingProposal.text}
+            </div>
+            <button onClick={acceptProposal} style={{ ...btnStyle, background: '#085041', borderColor: '#0F6E56', color: '#9FE1CB' }}>
+              Save
+            </button>
+            <button onClick={dismissProposal} style={btnStyle}>Discard</button>
+          </div>
+        )}
 
         {/* Key panel */}
         {showKeyPanel && (
@@ -301,6 +353,17 @@ export default function App() {
         </div>
 
       </div>
+
+      {showPersonalityPanel && (
+        <PersonalityPanel
+          personality={personality}
+          onSave={savePersonality}
+          onRevert={revertPersonality}
+          onClose={() => setShowPersonalityPanel(false)}
+          suggestions={suggestions}
+          onDismissSuggestion={dismissSuggestion}
+        />
+      )}
     </div>
   );
 }
