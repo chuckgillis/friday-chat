@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { historyDescending } from './personality';
 
 const panelStyle = {
@@ -82,8 +82,14 @@ export function PersonalityPanel({ personality, onSave, onRevert, onClose, sugge
   const [tab, setTab] = useState('edit');
   const [draft, setDraft] = useState(personality.content || '');
   const [reviewing, setReviewing] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
+  const savedTimeoutRef = useRef(null);
 
   const dirty = draft.trim() !== (personality.content || '').trim();
+
+  useEffect(() => () => {
+    if (savedTimeoutRef.current) clearTimeout(savedTimeoutRef.current);
+  }, []);
 
   function applySuggestion(s) {
     setDraft(prev => (prev.trim() ? `${prev.trim()}\n${s.suggestion}` : s.suggestion));
@@ -94,6 +100,9 @@ export function PersonalityPanel({ personality, onSave, onRevert, onClose, sugge
   function confirmSave() {
     onSave(draft, { source: 'manual' });
     setReviewing(false);
+    setJustSaved(true);
+    if (savedTimeoutRef.current) clearTimeout(savedTimeoutRef.current);
+    savedTimeoutRef.current = setTimeout(() => setJustSaved(false), 4000);
   }
 
   return (
@@ -119,6 +128,19 @@ export function PersonalityPanel({ personality, onSave, onRevert, onClose, sugge
         <div style={{ padding: 16, overflowY: 'auto' }}>
           {tab === 'edit' && !reviewing && (
             <>
+              {justSaved && (
+                <div style={{
+                  border: '0.5px solid rgba(29,158,117,0.35)', borderRadius: 6,
+                  padding: '8px 10px', marginBottom: 10, background: 'rgba(29,158,117,0.1)',
+                }}>
+                  <div style={{ fontSize: 10, color: '#9FE1CB', letterSpacing: '0.06em', marginBottom: 2 }}>
+                    SAVED &amp; RELOADED
+                  </div>
+                  <div style={{ fontSize: 11.5, color: '#E1F5EE' }}>
+                    Friday's personality file has been updated — she'll use these notes starting with your next message.
+                  </div>
+                </div>
+              )}
               <div style={{ fontSize: 11, color: '#7a9e90', marginBottom: 8, lineHeight: 1.6 }}>
                 Durable notes about Friday's personality and behavior, layered on top of her base
                 character. Only changes here (or a chat instruction you explicitly confirm) get
@@ -127,7 +149,10 @@ export function PersonalityPanel({ personality, onSave, onRevert, onClose, sugge
               <textarea
                 style={textareaStyle}
                 value={draft}
-                onChange={e => setDraft(e.target.value)}
+                onChange={e => {
+                  setDraft(e.target.value);
+                  if (justSaved) setJustSaved(false);
+                }}
                 placeholder="e.g. Keep replies under three sentences unless I ask for more detail."
               />
 

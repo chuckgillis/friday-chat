@@ -19,13 +19,24 @@ export default function App() {
   const [inputText, setInputText] = useState('');
   const [personality, setPersonality] = useState(() => loadPersonality());
   const [showPersonalityPanel, setShowPersonalityPanel] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(null);
   const textareaRef = useRef(null);
   const messagesEndRef = useRef(null);
+  const savedNoticeTimeoutRef = useRef(null);
 
   const {
     messages, isLoading, error, sendMessage, clearHistory,
     pendingProposal, dismissProposal, suggestions, dismissSuggestion,
   } = useChat(apiKey, personality.content);
+
+  // personality.content flows straight into useChat above, so the very next
+  // message already uses whatever was just saved — this just makes that
+  // reload visible to the user instead of happening silently.
+  function announceSaved(message) {
+    setSavedNotice(message);
+    if (savedNoticeTimeoutRef.current) clearTimeout(savedNoticeTimeoutRef.current);
+    savedNoticeTimeoutRef.current = setTimeout(() => setSavedNotice(null), 4000);
+  }
 
   function savePersonality(newContent, meta) {
     setPersonality(prev => commitPersonalityChange(prev, newContent, meta));
@@ -40,10 +51,14 @@ export default function App() {
     const addition = pendingProposal.text;
     setPersonality(prev => {
       const merged = prev.content ? `${prev.content.trim()}\n${addition}` : addition;
-      return commitPersonalityChange(prev, merged, {
+      const next = commitPersonalityChange(prev, merged, {
         source: 'chat',
         summary: 'Added from a chat instruction',
       });
+      if (next !== prev) {
+        announceSaved("Personality file updated and reloaded — Friday will use this starting with her next reply.");
+      }
+      return next;
     });
     dismissProposal();
   }
@@ -51,6 +66,10 @@ export default function App() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isLoading]);
+
+  useEffect(() => () => {
+    if (savedNoticeTimeoutRef.current) clearTimeout(savedNoticeTimeoutRef.current);
+  }, []);
 
   useEffect(() => {
     if (!apiKey) setShowKeyPanel(true);
@@ -217,6 +236,23 @@ export default function App() {
               Save
             </button>
             <button onClick={dismissProposal} style={btnStyle}>Discard</button>
+          </div>
+        )}
+
+        {savedNotice && (
+          <div style={{
+            display: 'flex', alignItems: 'center', gap: 8,
+            background: 'rgba(29,158,117,0.1)',
+            border: '0.5px solid rgba(29,158,117,0.3)',
+            borderRadius: 6, padding: '9px 14px',
+            marginTop: 12, flexShrink: 0,
+          }}>
+            <div style={{ fontSize: 12, color: '#E1F5EE' }}>
+              <span style={{ color: '#9FE1CB', fontSize: 10, letterSpacing: '0.06em', display: 'block', marginBottom: 2 }}>
+                SAVED &amp; RELOADED
+              </span>
+              {savedNotice}
+            </div>
           </div>
         )}
 
