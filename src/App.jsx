@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useChat } from './useChat';
+import { useTTS } from './useTTS';
 import { Message, TypingIndicator } from './Message';
 import { FridayAvatar } from './FridayAvatar';
 
@@ -19,6 +20,18 @@ export default function App() {
   const messagesEndRef = useRef(null);
 
   const { messages, isLoading, error, sendMessage, clearHistory } = useChat(apiKey);
+  const {
+    speak,
+    isSpeaking,
+    voiceEnabled,
+    setVoiceEnabled,
+    ttsUrl,
+    setTtsUrl,
+    error: ttsError,
+  } = useTTS();
+  const [ttsUrlInput, setTtsUrlInput] = useState(ttsUrl);
+  const [showVoicePanel, setShowVoicePanel] = useState(false);
+  const lastSpokenIndexRef = useRef(-1);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -28,6 +41,21 @@ export default function App() {
     if (!apiKey) setShowKeyPanel(true);
   }, []);
 
+  // Speak each new Friday reply once, as soon as it's actually settled
+  // (not mid-request) — works no matter what triggered it (typed message,
+  // a starter button, future retry logic, etc.) since it just watches the
+  // message list rather than hooking into sendMessage directly.
+  useEffect(() => {
+    if (isLoading) return;
+    const lastIndex = messages.length - 1;
+    if (lastIndex < 0 || lastIndex === lastSpokenIndexRef.current) return;
+    const last = messages[lastIndex];
+    if (last.role === 'assistant') {
+      lastSpokenIndexRef.current = lastIndex;
+      speak(last.content);
+    }
+  }, [messages, isLoading, speak]);
+
   function saveKey() {
     const val = keyInput.trim();
     if (val) {
@@ -35,6 +63,11 @@ export default function App() {
       localStorage.setItem('friday_api_key', val);
     }
     setShowKeyPanel(false);
+  }
+
+  function saveTtsUrl() {
+    setTtsUrl(ttsUrlInput);
+    setShowVoicePanel(false);
   }
 
   function handleSend() {
@@ -158,7 +191,27 @@ export default function App() {
             <div style={{ fontFamily: "'Instrument Serif', serif", fontSize: 20, color: '#9FE1CB', lineHeight: 1.2 }}>Friday</div>
             <div style={{ fontSize: 11, color: '#7a9e90', letterSpacing: '0.06em', marginTop: 1 }}>ARTIFICIAL PERSON · FIELD AGENT</div>
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            {ttsError && (
+              <span
+                title={`Voice unavailable: ${ttsError}`}
+                style={{ fontSize: 13, color: '#E24B4A', cursor: 'default' }}
+              >⚠</span>
+            )}
+            <button
+              onClick={() => setVoiceEnabled(!voiceEnabled)}
+              style={{ ...btnStyle, opacity: isSpeaking ? 1 : 0.85 }}
+              title={voiceEnabled ? 'Mute Friday' : 'Unmute Friday'}
+              aria-label={voiceEnabled ? 'Mute Friday' : 'Unmute Friday'}
+            >
+              {voiceEnabled ? '🔊' : '🔇'}
+            </button>
+            <button
+              onClick={() => { setTtsUrlInput(ttsUrl); setShowVoicePanel(v => !v); }}
+              style={btnStyle}
+            >
+              Voice server
+            </button>
             {messages.length > 0 && (
               <button onClick={clearHistory} style={btnStyle}>Clear</button>
             )}
@@ -195,6 +248,39 @@ export default function App() {
               }}
             />
             <button onClick={saveKey} style={{
+              ...btnStyle,
+              background: '#085041', borderColor: '#0F6E56', color: '#9FE1CB',
+            }}>Save</button>
+          </div>
+        )}
+
+        {/* Voice server panel */}
+        {showVoicePanel && (
+          <div style={{
+            display: 'flex', alignItems: 'center', gap: 8,
+            background: '#1c2e27',
+            border: '0.5px solid rgba(29,158,117,0.18)',
+            borderRadius: 6, padding: '10px 14px',
+            marginTop: 12, flexShrink: 0,
+          }}>
+            <label style={{ fontSize: 11, color: '#7a9e90', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
+              CHATTERBOX SERVER
+            </label>
+            <input
+              type="text"
+              value={ttsUrlInput}
+              onChange={e => setTtsUrlInput(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && saveTtsUrl()}
+              placeholder="http://localhost:4123"
+              autoFocus
+              style={{
+                flex: 1, background: 'transparent', border: 'none',
+                borderBottom: '0.5px solid rgba(29,158,117,0.3)',
+                color: '#9FE1CB', fontFamily: "'DM Mono', monospace",
+                fontSize: 12, padding: '3px 0', outline: 'none',
+              }}
+            />
+            <button onClick={saveTtsUrl} style={{
               ...btnStyle,
               background: '#085041', borderColor: '#0F6E56', color: '#9FE1CB',
             }}>Save</button>
