@@ -13,6 +13,14 @@ export function useTTS() {
   const [ttsUrl, setTtsUrlState] = useState(
     () => localStorage.getItem('friday_tts_url') || DEFAULT_TTS_URL
   );
+  // Name of a voice already uploaded to Chatterbox's voice library (see
+  // POST /voices on the Chatterbox server). Empty string = use whatever
+  // Chatterbox's own default voice is. Unknown names fail soft on the
+  // server side (it logs a warning and falls back to the default voice),
+  // so there's no need to validate this client-side.
+  const [voiceName, setVoiceNameState] = useState(
+    () => localStorage.getItem('friday_voice_name') || ''
+  );
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [error, setError] = useState(null);
 
@@ -47,6 +55,12 @@ export function useTTS() {
     localStorage.setItem('friday_tts_url', trimmed);
   }, []);
 
+  const setVoiceName = useCallback((next) => {
+    const trimmed = next.trim();
+    setVoiceNameState(trimmed);
+    localStorage.setItem('friday_voice_name', trimmed);
+  }, []);
+
   // Fetch + play `text` through Chatterbox. Never throws outward — a TTS
   // failure (server not running, wrong address, etc.) should never break
   // the text conversation, so failures just land in `error` for the UI to
@@ -62,7 +76,9 @@ export function useTTS() {
       const response = await fetch(`${base}/v1/audio/speech`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ input: text }),
+        // Omit `voice` entirely when unset, rather than sending "" — lets
+        // Chatterbox's own default-voice logic apply cleanly.
+        body: JSON.stringify({ input: text, voice: voiceName || undefined }),
       });
 
       if (!response.ok) {
@@ -88,7 +104,7 @@ export function useTTS() {
       setError(err.message);
       setIsSpeaking(false);
     }
-  }, [voiceEnabled, ttsUrl, stop]);
+  }, [voiceEnabled, ttsUrl, voiceName, stop]);
 
   // Stop any playing audio if the component unmounts mid-speech.
   useEffect(() => stop, [stop]);
@@ -101,6 +117,8 @@ export function useTTS() {
     setVoiceEnabled,
     ttsUrl,
     setTtsUrl,
+    voiceName,
+    setVoiceName,
     error,
   };
 }

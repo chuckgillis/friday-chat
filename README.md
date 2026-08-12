@@ -25,8 +25,23 @@ Friday's replies can be spoken aloud through [Chatterbox TTS](https://github.com
 - Each new reply is spoken automatically as soon as it arrives. Click the 🔊/🔇 button in the header to mute/unmute — this is remembered across sessions (localStorage).
 - Click **Voice server** in the header to change the Chatterbox address. Defaults to `http://localhost:4123`, which is correct when friday-chat and Chatterbox run on the same machine. If you ever open friday-chat from a different device on your network, point this at that machine's LAN address instead (e.g. `http://192.168.1.50:4123`).
 - If Chatterbox isn't reachable at the configured address, a small ⚠ appears next to the mute button (hover for the error) — the text conversation keeps working normally regardless; voice failures never block chat.
-- No custom "Friday" voice is wired up yet — it uses whatever Chatterbox's default/configured voice is. Chatterbox's `/voices` endpoint supports uploading a custom voice and passing `voice: "<name>"` in the request; not yet exposed in this UI.
 - Chatterbox needs `CORS_ORIGINS=*` (or an origin list including wherever friday-chat is served from) in its `.env` — this is the default, so no change needed unless you've customized it.
+
+### Giving Friday her own voice
+
+By default, Friday speaks in whatever voice Chatterbox falls back to (its `voice-sample.mp3`/configured default) — the same voice every Chatterbox install starts with. To give her a distinct one:
+
+1. **Record or find a clean voice sample.** 10–30 seconds of a single speaker, no background noise or music, consistent volume. WAV, MP3, FLAC, M4A, or OGG, under 10MB.
+2. **Upload it to Chatterbox's voice library** (registers a *name* you can reference later — this happens on the machine running Chatterbox, not in friday-chat):
+   ```bash
+   curl -X POST http://localhost:4123/voices \
+     -F "voice_name=friday" \
+     -F "voice_file=@/path/to/your/sample.mp3"
+   ```
+   (Or use Chatterbox's own `/docs` Swagger UI at `http://localhost:4123/docs` → `POST /voices` if you'd rather not use curl.)
+3. **Point friday-chat at it.** Click **Voice server** in the header and fill in **Voice name** with whatever you passed as `voice_name` above (e.g. `friday`). Leave it blank to keep using Chatterbox's default voice.
+
+If the name doesn't match anything in Chatterbox's library, Chatterbox silently falls back to its default voice rather than erroring — so it's safe to experiment. `curl http://localhost:4123/voices` lists everything currently uploaded.
 
 ## Project structure
 

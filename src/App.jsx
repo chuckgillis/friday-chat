@@ -37,9 +37,12 @@ export default function App() {
     setVoiceEnabled,
     ttsUrl,
     setTtsUrl,
+    voiceName,
+    setVoiceName,
     error: ttsError,
   } = useTTS();
   const [ttsUrlInput, setTtsUrlInput] = useState(ttsUrl);
+  const [voiceNameInput, setVoiceNameInput] = useState(voiceName);
   const [showVoicePanel, setShowVoicePanel] = useState(false);
   const lastSpokenIndexRef = useRef(-1);
 
@@ -113,8 +116,9 @@ export default function App() {
     setShowKeyPanel(false);
   }
 
-  function saveTtsUrl() {
+  function saveVoiceSettings() {
     setTtsUrl(ttsUrlInput);
+    setVoiceName(voiceNameInput);
     setShowVoicePanel(false);
   }
 
@@ -255,7 +259,11 @@ export default function App() {
               {voiceEnabled ? '🔊' : '🔇'}
             </button>
             <button
-              onClick={() => { setTtsUrlInput(ttsUrl); setShowVoicePanel(v => !v); }}
+              onClick={() => {
+                setTtsUrlInput(ttsUrl);
+                setVoiceNameInput(voiceName);
+                setShowVoicePanel(v => !v);
+              }}
               style={btnStyle}
             >
               Voice server
@@ -346,33 +354,53 @@ export default function App() {
         {/* Voice server panel */}
         {showVoicePanel && (
           <div style={{
-            display: 'flex', alignItems: 'center', gap: 8,
+            display: 'flex', flexDirection: 'column', gap: 8,
             background: '#1c2e27',
             border: '0.5px solid rgba(29,158,117,0.18)',
             borderRadius: 6, padding: '10px 14px',
             marginTop: 12, flexShrink: 0,
           }}>
-            <label style={{ fontSize: 11, color: '#7a9e90', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
-              CHATTERBOX SERVER
-            </label>
-            <input
-              type="text"
-              value={ttsUrlInput}
-              onChange={e => setTtsUrlInput(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && saveTtsUrl()}
-              placeholder="http://localhost:4123"
-              autoFocus
-              style={{
-                flex: 1, background: 'transparent', border: 'none',
-                borderBottom: '0.5px solid rgba(29,158,117,0.3)',
-                color: '#9FE1CB', fontFamily: "'DM Mono', monospace",
-                fontSize: 12, padding: '3px 0', outline: 'none',
-              }}
-            />
-            <button onClick={saveTtsUrl} style={{
-              ...btnStyle,
-              background: '#085041', borderColor: '#0F6E56', color: '#9FE1CB',
-            }}>Save</button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <label style={{ fontSize: 11, color: '#7a9e90', letterSpacing: '0.06em', whiteSpace: 'nowrap', width: 118 }}>
+                CHATTERBOX SERVER
+              </label>
+              <input
+                type="text"
+                value={ttsUrlInput}
+                onChange={e => setTtsUrlInput(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && saveVoiceSettings()}
+                placeholder="http://localhost:4123"
+                autoFocus
+                style={{
+                  flex: 1, background: 'transparent', border: 'none',
+                  borderBottom: '0.5px solid rgba(29,158,117,0.3)',
+                  color: '#9FE1CB', fontFamily: "'DM Mono', monospace",
+                  fontSize: 12, padding: '3px 0', outline: 'none',
+                }}
+              />
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <label style={{ fontSize: 11, color: '#7a9e90', letterSpacing: '0.06em', whiteSpace: 'nowrap', width: 118 }}>
+                VOICE NAME
+              </label>
+              <input
+                type="text"
+                value={voiceNameInput}
+                onChange={e => setVoiceNameInput(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && saveVoiceSettings()}
+                placeholder="blank = Chatterbox's default voice"
+                style={{
+                  flex: 1, background: 'transparent', border: 'none',
+                  borderBottom: '0.5px solid rgba(29,158,117,0.3)',
+                  color: '#9FE1CB', fontFamily: "'DM Mono', monospace",
+                  fontSize: 12, padding: '3px 0', outline: 'none',
+                }}
+              />
+              <button onClick={saveVoiceSettings} style={{
+                ...btnStyle,
+                background: '#085041', borderColor: '#0F6E56', color: '#9FE1CB',
+              }}>Save</button>
+            </div>
           </div>
         )}
 
